@@ -1,6 +1,6 @@
 # Restricted UDM certificate delivery
 
-Local implementation and isolated validation passed on 2026-11-27. Changes remain uncommitted on `feature/udm-restricted-certpush` in Overlord, its Ansible submodule and the nested UDM role. New York-only bootstrap is complete and awaiting the user's validation. Production certificate rotation, activation, service restarts and Wisconsin bootstrap have not been performed.
+Local implementation and isolated validation passed on 2026-11-27. The changes are raised as pull requests: NickJLange/udm-pro-configure#1 (restricted installer), NickJLange/private-smart-home-ansible#8 (controller wiring) and NickJLange/overlord#37 (this plan and the internal_cert_management documentation). New York and Wisconsin are bootstrapped and validated: setup, unchanged-certificate pushes, admin-key preservation, key-denial probes and TLS identity all verified against Vault fingerprints. Miyagi is not bootstrapped, `SUBDOMAINS_UDM_EXCLUDE` still skips every UDM site in the scheduled run, and no production certificate rotation, activation or service restart has been performed.
 
 ## Wisconsin bootstrap and push verified
 
@@ -26,7 +26,7 @@ New York bootstrap completed: ok=6, changed=4, failed=0. Its repeat completed wi
 
 Independent before/after assertions verified unchanged four certificate/key hashes, served TLS certificate, UniFi PID/active timestamp/restart count and root:root 0775 `/usr`. The installed root-owned wrapper matches the tested source, its directory/wrapper are 0700 and pinned hostname file is 0600. Exactly one restricted push authorization remains; all other authorization lines are unchanged, and the original authorization backup matches the baseline. The active authorization and backup are root:root 0600.
 
-Evidence in mkrasberry `.amp/in/artifacts/`: `udm-vendor-permissions-red.log`, `udm-vendor-permissions-green.log`, `udm-ny-approved-bootstrap.log`, `udm-ny-bootstrap-repeat.log`, `udm-ny-key-probes.log`, `udm-ny-verification.log`, and `udm-ny-approved-before.json` / `udm-ny-approved-after.json`. Wisconsin and lunarBeacon's deployed source/configuration were not changed. No full certificate push or UniFi restart was run. Await the user's New York validation before any Wisconsin work.
+Evidence in mkrasberry `.amp/in/artifacts/`: `udm-vendor-permissions-red.log`, `udm-vendor-permissions-green.log`, `udm-ny-approved-bootstrap.log`, `udm-ny-bootstrap-repeat.log`, `udm-ny-key-probes.log`, `udm-ny-verification.log`, and `udm-ny-approved-before.json` / `udm-ny-approved-after.json`. lunarBeacon's deployed source/configuration was not changed. No full certificate push or UniFi restart was run. Wisconsin bootstrap and validation followed after New York was approved; see the Wisconsin section above.
 
 ## Goal and approval
 
@@ -108,7 +108,7 @@ Keep the existing `update_udm.sh` orchestration and exclusion mechanism. Do not 
 
 ## Local verification results
 
-- Controller image `localhost/cert-renewal-udm-test` built from the existing Containerfile with `LEGO_ARCH=arm64`.
+- Controller image `localhost/cert-renewal-udm-test` built from the existing Containerfile with `podman build --build-arg LEGO_ARCH=arm64 -t localhost/cert-renewal-udm-test internal_cert_management/` on the arm64 build machine.
 - All 13 installer/key-setup behavior tests passed. They exercise real OpenSSL, generated certificates, local TLS and filesystem changes; only the systemd boundary and specific failure injections are substituted.
 - Real SSH plus TLS-enabled Vault integration passed using the actual controller Ansible playbooks. It checks repeatable admin setup, duplicate push-key removal from both authorization files, retained admin access, denied arbitrary commands/SFTP/PTY/forwarding, controller-only Vault reads without device hvac/virtualenv, four-file rotation, restart-free repeats, backup contents, restart-failure rollback and independently retrieved live TLS identity. Wrong-hostname Vault TLS and a missing secret each fail without changing device files. The harness exits 0 only after all assertions; those deliberate negative cases produce expected Ansible FAILED output.
 - All 8 existing controller delivery tests passed, including UDM exclusions and aggregate failure propagation. The environment-loading/shell checks passed.
@@ -117,10 +117,10 @@ Keep the existing `update_udm.sh` orchestration and exclusion mechanism. Do not 
 
 The independent security review identified partial-write rollback allocation, insufficient private-key consistency checking and systemd-only readiness. Reproducing tests first failed, then passed after staging all new/backup/rollback files before live writes, validating private parameters with OpenSSL, and requiring a trusted hostname-matching local TLS handshake with the exact expected certificate for install, repeat and recovery. A bootstrap parser regression for opaque SSH comments was also reproduced and fixed. Python 3.13 correctly rejected the original test CA without key usage; the test CA was corrected without relaxing validation.
 
-Evidence is under `/Users/njl/dev/src/mkrasberry/.amp/in/artifacts/`: `udm-controller-build.log`, `udm-review-red.log`, `udm-installer-tests.log`, `udm-integration.log`, `udm-controller-regression.log`, and `udm-linux-regression.log`. No production inventory or credentials are used by the disposable tests.
+Evidence is in the local validation artifact bundle (mkrasberry `.amp/in/artifacts/`): `udm-controller-build.log`, `udm-review-red.log`, `udm-installer-tests.log`, `udm-integration.log`, `udm-controller-regression.log`, and `udm-linux-regression.log`. No production inventory or credentials are used by the disposable tests.
 
 The real UDM init/service lifecycle, system trust and loopback TLS binding still need a device trial. Firmware persistence and crash/power-loss behavior remain unproven. This local result does not establish that lunarBeacon's scheduled job or the production UDMs are fixed.
 
 ## Delivery boundary
 
-The user authorized and received New York-only wrapper/key bootstrap after reviewing the exact changes. Wait for their New York validation before Wisconsin. No approval covers a production certificate rotation, UniFi restart, enabling excluded sites, pushing commits, merging, or deploying new source to lunarBeacon. Existing UDM exclusions remain unchanged.
+The user authorized and received New York and Wisconsin wrapper/key bootstrap and validated both devices' unchanged-certificate pushes. No approval covers a production certificate rotation, UniFi restart, enabling excluded sites, merging, or deploying new source to lunarBeacon. Existing UDM exclusions remain unchanged until the pull requests merge and each remaining device is bootstrapped and validated.

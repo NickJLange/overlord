@@ -75,7 +75,7 @@ does not update them).
 
 ## Restricted UDM delivery
 
-UDM renewal uses `playbooks/ubiquti-configure-certs.yml` to read Vault in the controller/container and send one `install-cert` SSH operation to each device. The dedicated key is authorized as root with a forced command; it does not have a general root shell, remote Ansible execution, SCP/SFTP, PTYs or forwarding. UDMs need only their system Python/OpenSSL and local certificate trust, not a virtualenv, hvac or Vault connectivity.
+UDM renewal uses `playbooks/ubiquti-configure-certs.yml` to read Vault in the controller/container and send one `install-cert` SSH operation to each device. The dedicated key is authorized as root with a forced command; it does not have a general root shell, remote Ansible execution, SCP/SFTP, PTYs or forwarding. UDMs need their system Python/OpenSSL/systemd (`systemctl`) and local certificate trust, not a virtualenv, hvac or Vault connectivity.
 
 Before enabling a UDM, use the **separate administrative SSH key** to run `playbooks/udm-certpush-setup.yml`. Supply the device's `hostlist`/`udm_certpush_hostname`, `udm_certpush_public_key`, and an already-authorized, distinct `udm_certpush_admin_public_key` in an extra-vars file. Setup installs the root-owned `/data/certpush/install-cert` wrapper and removes unrestricted duplicates of the push key while preserving the admin key. See the [UDM role instructions](../private-smart-home-ansible/roles/udm-pro-configure/README.md) for setup and recovery details.
 
@@ -113,6 +113,7 @@ For the restricted UDM installer and its real SSH/Vault integration, from the
 repository root after building that controller image:
 
 ```bash
+git submodule update --init --recursive private-smart-home-ansible
 ROLE="$PWD/private-smart-home-ansible/roles/udm-pro-configure"
 podman run --rm -v "$ROLE:/role:ro" -w /role localhost/cert-renewal-test \
   python3 -m unittest discover -s tests -v
