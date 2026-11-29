@@ -73,6 +73,16 @@ running it. No automatic reset discards local edits.
 Re-run that target after changes to the installed Quadlet units (a source pull alone
 does not update them).
 
+## Restricted UDM delivery
+
+UDM renewal uses `playbooks/ubiquti-configure-certs.yml` to read Vault in the controller/container and send one `install-cert` SSH operation to each device. The dedicated key is authorized as root with a forced command; it does not have a general root shell, remote Ansible execution, SCP/SFTP, PTYs or forwarding. UDMs need only their system Python/OpenSSL and local certificate trust, not a virtualenv, hvac or Vault connectivity.
+
+Before enabling a UDM, use the **separate administrative SSH key** to run `playbooks/udm-certpush-setup.yml`. Supply the device's `hostlist`/`udm_certpush_hostname`, `udm_certpush_public_key`, and an already-authorized, distinct `udm_certpush_admin_public_key` in an extra-vars file. Setup installs the root-owned `/data/certpush/install-cert` wrapper and removes unrestricted duplicates of the push key while preserving the admin key. See the [UDM role instructions](../private-smart-home-ansible/roles/udm-pro-configure/README.md) for setup and recovery details.
+
+Renewal uses `ANSIBLE_PRIVATE_KEY_FILE` (or `udm_certpush_private_key_file`) explicitly, never the administrator's SSH agent. `VENV_PATH`/`cert_mgmt_venv_path` identify the **controller** Python environment. Existing inventory addresses/ports and `SUBDOMAINS_UDM_EXCLUDE` continue to apply. Bootstrap and validate a device before removing its exclusion; source updates alone do not bootstrap it or activate skipped sites.
+
+The installer verifies the chain, validity, pinned hostname, private-key consistency and key pairing before replacing the four fixed UniFi files. All replacements and rollback copies are staged before live writes. Unchanged certificates do not restart the service. Success requires systemd active status and a local TLS handshake serving the exact expected certificate; recovery checks the previous certificate the same way. Rotation failures return nonzero and attempt rollback without allocating fresh recovery files. Replacement is not a globally atomic four-file transaction, and reboot/firmware persistence needs separate verification.
+
 ## Validation
 
 From this directory, run the isolated script/installation regressions and existing
@@ -98,6 +108,21 @@ Use `--build-arg LEGO_ARCH=amd64` for an x86-64 controller. The remote deploymen
 setting a shell variable alone does not override their build arguments. The test
 covers administrative installation, direct `certpush` rotation without sudo,
 backups and service links, including an endpoint that cannot reach Vault.
+
+For the restricted UDM installer and its real SSH/Vault integration, from the
+repository root after building that controller image:
+
+```bash
+ROLE="$PWD/private-smart-home-ansible/roles/udm-pro-configure"
+podman run --rm -v "$ROLE:/role:ro" -w /role localhost/cert-renewal-test \
+  python3 -m unittest discover -s tests -v
+CONTROLLER_IMAGE=localhost/cert-renewal-test bash "$ROLE/tests/test-ssh-delivery.sh"
+```
+
+The UDM test uses generated keys/certificates and disposable containers. It tests
+the actual forced SSH command, denied shell/file-transfer/PTY/forwarding requests,
+admin access, repeated setup/renewal, rollback and the certificate served over TLS.
+Only the appliance's `systemctl` boundary is substituted; it does not change UDMs.
 
 ## Manual Usage
 
